@@ -4,109 +4,97 @@ Write-Output "by Lof1 ;)"
 Write-Output ""
 Write-Output ""
 
-# Define file types to search
-$extensions = @("*.txt", "*.vba", "*.py", "*.ini", "*.cfg", "*.config", "*.xml", "*.ps1", "*.php", "*.aspx", "*.asp")
+# File Extensions
+$extensions = @(".txt", ".vba", ".py", ".ini", ".cfg", ".config", ".xml", ".ps1", ".php", ".aspx", ".asp")
 
-# Define common password-related keywords (Regex)
+# Regular expression for password
 $keywords = @(
-    '(?i)\<pass.+\<\/pass\>',
-    '(?i)\<passwo?r?d.+\<\/passwo?r?d\>',
-    '(?i)\<passwo?r?d\>\n\s+\<value\>.+\<\/value\>',
-    "(?i)passwo?r?d\'?\s?\=\s?\'?[^\'\;\)\s\(\{\}]{6,50}",
-    '(?i)passwo?r?d\"?\s?\=\s?\"?[^\"\;\)\s\(\{\}]{6,50}',
-    "(?i)passwo?r?d\'?\s?\:\s?\'?[^\'\;\)\s\(\{\}]{6,50}",
-    '(?i)passwo?r?d\"?\s?\:\s?\"?[^\"\;\)\s\(\{\}]{6,50}',
-    '(?i)passwo?r?d\"?\>\"?[^\"\s\;\)\<\(\{\}]{6,50}',
-    "(?i)passwo?r?d\'?\>\'?[^\'\s\;\)\<\(\{\}]{6,50}",
-    '(?i)textmode\s?\=\s?\"?passwo?r?d',
-    "(?i)textmode\s?\=\s?\'?passwo?r?d",
-    "(?i)\<add.+passwo?r?d.+value.+\/\>",
-    "(?i)\<.{3,30}passwo?r?d.{1,30}value.+\/\w+\>"
+    '(?i)<pass.+</pass>',
+    '(?i)<passwo?r?d.+</passwo?r?d>',
+    '(?i)<passwo?r?d>\n\s+<value>.+</value>',
+    "(?i)passwo?r?d'?\s?=\s?'?[^'\;\)\s\(\)\{\}]{6,50}",
+    '(?i)passwo?r?d"?\s?=\s?"?[^"\;\)\s\(\)\{\}]{6,50}',
+    "(?i)passwo?r?d'?\s?:\s?'?[^'\;\)\s\(\)\{\}]{6,50}",
+    '(?i)passwo?r?d"?\s?:\s?"?[^"\;\)\s\(\)\{\}]{6,50}',
+    '(?i)passwo?r?d"?>\s?"?[^"\s\;\)\<\(\)\{\}]{6,50}',
+    "(?i)passwo?r?d'?>\s?'?[^'\s\;\)\<\(\)\{\}]{6,50}",
+    '(?i)textmode\s?=\s?"?passwo?r?d',
+    "(?i)textmode\s?=\s?'?passwo?r?d",
+    "(?i)<add.+passwo?r?d.+value.+/>",
+    "(?i)<.{3,30}passwo?r?d.{1,30}value.+/\w+>"
 )
 
-# Set the root folder to search
-$searchPath = "C:\"  # Change as needed
-
-# Define paths to exclude
+# Configuration
+$searchPath = "C:\"  # Change as needed...
 $excludePaths = @(
-    "C:\Windows\SystemApps\",
-    "C:\Windows\System32\",
-    "C:\Windows\SysWOW64\",
-    "C:\Windows\WinSxS\",
-    "C:\Windows\Microsoft.NET\"
+    "c:\windows\systemapps\",
+    "c:\windows\system32\",
+    "c:\windows\syswow64\",
+    "c:\windows\winsxs\",
+    "c:\windows\microsoft.net\",
+    "c:\program files (x86)\dotnet\packs\",
+    "c:\program files (x86)\reference assemblies\",
+    "c:\program files\dotnet\packs\",
+    "c:\program files\reference assemblies\"
 )
-
-# Output file
+$dirExcludes = @("c:\windows\winsxs", "c:\windows\systemapps")
 $outputFile = "FindCreds_Results.txt"
-if (Test-Path $outputFile) { Remove-Item $outputFile }
-
-# Get all matching files
-$files = Get-ChildItem -Path $searchPath -Recurse -Force -Include $extensions -ErrorAction SilentlyContinue -File |
-    Where-Object {
-        $filePath = $_.FullName.ToLower()
-        $isExcluded = $false
-        foreach ($exclude in $excludePaths) {
-            if ($filePath.StartsWith($exclude.ToLower())) {
-                $isExcluded = $true
-                break
-            }
-        }
-        return -not $isExcluded
-    }
-
-# Search for password-related keywords
-foreach ($file in $files) {
-    try {
-        $content = Get-Content -Path $file.FullName -ErrorAction Stop
-        $lineNumber = 0
-        foreach ($line in $content) {
-            $lineNumber++
-            foreach ($keyword in $keywords) {
-                $matches = [regex]::Matches($line, $keyword)
-                if ($matches.Count -gt 0) {
-                    foreach ($match in $matches) {
-                        $result = "`n[+] Possible password found in: $($file.FullName)`n    Line $lineNumber >> $($match.Value)"
-                        $result | Tee-Object -FilePath $outputFile -Append
-                    }
-                    break  # Stop checking other keywords for this line (optional)
-                }
-            }
-        }
-    } catch {
-        # Skip files that can't be read
-        continue
-    }
-}
-Write-Output ""
-# Define the file names to search that possibly contain passwords
 $fileNames = @("plum.sqlite","unattend.xml")
 
-# Search recursively for those files
-$results = Get-ChildItem -Path $searchPath -Recurse -Force -ErrorAction SilentlyContinue -File |
-    Where-Object { $fileNames -contains $_.Name.ToLower() }
+# Reset output file
+if (Test-Path $outputFile) { Remove-Item $outputFile }
 
-# Display and log results
-foreach ($file in $results) {
-    $path = $file.FullName
-    Write-Host "[+] Found Interesting file: $path"
-    $path | Out-File -FilePath $outputFile -Append
+# Helper function to check if path is excluded
+function Is-ExcludedPath {
+    param([string]$path, [string[]]$excludeList)
+    $lowerPath = $path.ToLower()
+    foreach ($exclusion in $excludeList) {
+        if ($lowerPath.StartsWith($exclusion)) { return $true }
+    }
+    return $false
 }
 
-# Look for folders that contain "scripts" or "script"
-$excludes = @("C:\Windows\WinSxS", "C:\Windows\SystemApps")
-Write-Output ""
-Get-ChildItem -Path $searchPath -Directory -Recurse -Force -ErrorAction SilentlyContinue |
-Where-Object {
-    $_.Name -ieq "scripts" -and
-    ($excludes -notcontains ($_ | Resolve-Path).Path.Substring(0, $excludes[0].Length))
-} |
-ForEach-Object { Write-Host "Script Folder Found: " $_.FullName }
+# Search Files
+Write-Host "Scanning filesystem for files (this may take a while)..."
 
-Get-ChildItem -Path $searchPath -Directory -Recurse -Force -ErrorAction SilentlyContinue |
-Where-Object {
-    $_.Name -ieq "script" -and
-    ($excludes -notcontains ($_ | Resolve-Path).Path.Substring(0, $excludes[0].Length))
-} |
-ForEach-Object { Write-Host "Script Folder Found: " $_.FullName }
+$files = Get-ChildItem -Path $searchPath -File -Recurse -Force -ErrorAction SilentlyContinue
 
-Write-Host "`n[+] Scan complete. Results saved to $outputFile"
+Write-Host "Checking $($files.Count) files for password patterns and specific names..."
+
+foreach ($file in $files) {
+    if (Is-ExcludedPath $file.FullName $excludePaths) { continue }
+
+    if ($fileNames -contains $file.Name.ToLower()) {
+        Write-Host "[+] Found Interesting file: $($file.FullName)" -ForegroundColor Cyan
+        "[+] Found Interesting file: $($file.FullName)" | Out-File -FilePath $outputFile -Append
+    }
+
+    if ($extensions -contains $file.Extension.ToLower()) {
+        try {
+            $matches = Select-String -Path $file.FullName -Pattern $keywords -AllMatches -ErrorAction Stop
+            foreach ($match in $matches) {
+                foreach ($submatch in $match.Matches) {
+                    $result = "`n[+] Possible password found in: $($file.FullName)`n    Line $($match.LineNumber) >> $($submatch.Value)"
+                    $result | Tee-Object -FilePath $outputFile -Append
+                }
+            }
+        } catch { 
+            continue 
+        }
+    }
+}
+
+# Search Directories
+Write-Host "Scanning filesystem for script directories..."
+
+$directories = Get-ChildItem -Path $searchPath -Directory -Recurse -Force -ErrorAction SilentlyContinue
+
+foreach ($dir in $directories) {
+    if (($dir.Name -ieq "scripts" -or $dir.Name -ieq "script") -and -not (Is-ExcludedPath $dir.FullName $dirExcludes)) {
+        $msg = "[+] Script Folder Found: $($dir.FullName)"
+        Write-Host $msg -ForegroundColor Yellow
+        $msg | Out-File -FilePath $outputFile -Append
+    }
+}
+
+Write-Host "`n[+] Scan complete. Results saved to $outputFile" -ForegroundColor Green
