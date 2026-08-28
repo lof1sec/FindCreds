@@ -1,6 +1,23 @@
 # FindCreds
 FindCreds: Windows Password Searcher
 
+## Usage
+
+You can run the script with default parameters or specify custom parameters for the search path, output file, extensions, and exclusions.
+
+```powershell
+# Run with default settings (searches C:\)
+.\FindCreds.ps1
+
+# Run on a specific path and output file
+.\FindCreds.ps1 -SearchPath "D:\Projects" -OutputFile "D_Drive_Results.txt"
+
+# Search specific extensions
+.\FindCreds.ps1 -SearchPath "C:\inetpub" -Extensions @(".config", ".xml")
+```
+
+### Example Output
+
 ```powershell
 PS C:\Users\user\Downloads> .\FindCreds.ps1
 
